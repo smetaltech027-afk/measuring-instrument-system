@@ -197,7 +197,15 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #ffffff;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
+}
+
+.hero-subtitle-en {
+  font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e0e7ff;
+  margin-bottom: 10px;
 }
 
 .hero-desc {
@@ -591,4 +599,9 @@
 
 .app-footer-doc {
   white-space: nowrap;
+}
+
+.app-footer-en {
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
 }

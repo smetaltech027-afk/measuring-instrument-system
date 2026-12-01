@@ -61,6 +61,9 @@ export function HomePage({ onOpenInstrumentByToken, onNavigateAdmin }: HomePageP
             <h1 id="home-title" className="hero-heading">
               ระบบทะเบียนเครื่องมือวัด
             </h1>
+            <p className="hero-subtitle-en" translate="no">
+              Measuring Instrument System
+            </p>
             <p className="hero-desc">
               ตรวจสอบสถานะเครื่องมือวัด วันที่ Compare / Calibration และวันหมดอายุได้ทันที
               โดยสแกน QR Code บนตัวเครื่อง หรือค้นหาด้วยรหัสเครื่องมือ

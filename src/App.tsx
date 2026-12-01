@@ -223,6 +223,9 @@ export function App() {
           </span>
           )
         </p>
+        <p className="app-footer-line app-footer-en" translate="no">
+          Measuring Instrument System
+        </p>
       </footer>
     </div>
   );
