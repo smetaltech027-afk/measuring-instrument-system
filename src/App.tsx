@@ -60,11 +60,24 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
     const handlePopState = () => {
+      blurActiveElement();
       setRoute(parseLocationRoute());
     };
+    const handlePageShow = () => {
+      blurActiveElement();
+      scrollPageToTop();
+      window.requestAnimationFrame(scrollPageToTop);
+    };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, []);
 
   useEffect(() => {
@@ -76,13 +89,37 @@ export function App() {
   const routeKey = route.view === 'instrument' ? `instrument:${route.token}` : route.view;
 
   useLayoutEffect(() => {
-    scrollPageToTop();
-    const rafId = window.requestAnimationFrame(scrollPageToTop);
-    // iOS Safari may restore scroll after the virtual keyboard finishes dismissing
-    const timerId = window.setTimeout(scrollPageToTop, 140);
+    let cancelledByUser = false;
+
+    const resetTop = () => {
+      if (cancelledByUser) return;
+      blurActiveElement();
+      scrollPageToTop();
+    };
+
+    const cancelOnUserIntent = () => {
+      cancelledByUser = true;
+    };
+
+    window.addEventListener('touchstart', cancelOnUserIntent, { passive: true, once: true });
+    window.addEventListener('pointerdown', cancelOnUserIntent, { passive: true, once: true });
+    window.addEventListener('wheel', cancelOnUserIntent, { passive: true, once: true });
+    window.addEventListener('keydown', cancelOnUserIntent, { once: true });
+
+    resetTop();
+    const rafId = window.requestAnimationFrame(resetTop);
+    // iOS Safari may restore scroll/focus after keyboard dismissal or initial layout
+    const timer1 = window.setTimeout(resetTop, 140);
+    const timer2 = window.setTimeout(resetTop, 320);
+
     return () => {
+      window.removeEventListener('touchstart', cancelOnUserIntent);
+      window.removeEventListener('pointerdown', cancelOnUserIntent);
+      window.removeEventListener('wheel', cancelOnUserIntent);
+      window.removeEventListener('keydown', cancelOnUserIntent);
       window.cancelAnimationFrame(rafId);
-      window.clearTimeout(timerId);
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
     };
   }, [routeKey]);
 

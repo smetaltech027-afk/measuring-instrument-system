@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { BellIcon, CaliperIcon, QrScanIcon, SearchIcon, ShieldUserIcon } from '../components/Icons';
 import { QrScannerModal } from '../components/QrScannerModal';
 import { isWorkerConfigured, lookupPublicInstrumentByCode } from '../lib/workerApi';
@@ -14,6 +14,15 @@ export function HomePage({ onOpenInstrumentByToken, onNavigateAdmin }: HomePageP
   const [codeInput, setCodeInput] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  // Prevent iOS Safari from auto-focusing / scrolling to the sole input on initial load or tab restore
+  const [suppressInitialFocus, setSuppressInitialFocus] = useState(true);
+
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      setSuppressInitialFocus(false);
+    }, 350);
+    return () => window.clearTimeout(timerId);
+  }, []);
 
   const lookupAndOpenCode = async (rawCode: string) => {
     setLookupError(null);
@@ -111,12 +120,28 @@ export function HomePage({ onOpenInstrumentByToken, onNavigateAdmin }: HomePageP
                 type="text"
                 className={`input mono ${lookupError ? 'input--error' : ''}`}
                 value={codeInput}
+                readOnly={suppressInitialFocus}
+                onTouchStart={(e) => {
+                  if (suppressInitialFocus) {
+                    e.currentTarget.readOnly = false;
+                    setSuppressInitialFocus(false);
+                  }
+                }}
+                onPointerDown={(e) => {
+                  if (suppressInitialFocus) {
+                    e.currentTarget.readOnly = false;
+                    setSuppressInitialFocus(false);
+                  }
+                }}
                 onChange={(e) => {
                   setCodeInput(e.target.value);
                   if (lookupError) setLookupError(null);
                 }}
                 placeholder="เช่น MI-001…"
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                enterKeyHint="search"
                 spellCheck={false}
               />
               <button type="submit" className="btn btn--primary" disabled={lookupLoading}>
