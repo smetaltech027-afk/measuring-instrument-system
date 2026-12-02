@@ -119,6 +119,7 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
 
   const [exportingExcel, setExportingExcel] = useState(false);
   const [exportConfirmOpen, setExportConfirmOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<'filtered' | 'all'>('all');
   const [downloadingQrId, setDownloadingQrId] = useState<string | null>(null);
   const [qrPreview, setQrPreview] = useState<(RenderedQrCard & { name: string }) | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Instrument | null>(null);
@@ -330,21 +331,41 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
     }
   };
 
+  const handleOpenExportConfirm = () => {
+    setExportScope(hasActiveFilters && filteredRows.length > 0 ? 'filtered' : 'all');
+    setExportConfirmOpen(true);
+  };
+
   const handleExportExcel = async () => {
     setExportConfirmOpen(false);
     setExportingExcel(true);
     setNotice(null);
     try {
-      // Always export ALL active instruments regardless of active UI filters
-      const [{ exportFullRegistryExcel }, allLatest] = await Promise.all([
-        import('../lib/excelExport'),
-        listAllInstruments()
-      ]);
-      const filename = await exportFullRegistryExcel(allLatest);
-      setNotice({
-        kind: 'success',
-        text: `ส่งออกไฟล์ Excel ฉบับเต็ม (${allLatest.length} รายการ) ชื่อ ${filename} เรียบร้อยแล้วค่ะ`
-      });
+      const { exportFullRegistryExcel } = await import('../lib/excelExport');
+      if (exportScope === 'filtered' && hasActiveFilters) {
+        const filteredItems = filteredRows.map((row) => row.inst);
+        if (filteredItems.length === 0) {
+          setNotice({
+            kind: 'error',
+            text: 'ไม่มีรายการที่ตรงกับเงื่อนไขการกรองสำหรับ Export ค่ะ'
+          });
+          return;
+        }
+        const filename = await exportFullRegistryExcel(filteredItems, {
+          filenameSuffix: 'Filtered'
+        });
+        setNotice({
+          kind: 'success',
+          text: `ส่งออกไฟล์ Excel เฉพาะรายการที่กรอง (${filteredItems.length} รายการ) ชื่อ ${filename} เรียบร้อยแล้วค่ะ`
+        });
+      } else {
+        const allLatest = await listAllInstruments();
+        const filename = await exportFullRegistryExcel(allLatest);
+        setNotice({
+          kind: 'success',
+          text: `ส่งออกไฟล์ Excel ฉบับเต็ม (${allLatest.length} รายการ) ชื่อ ${filename} เรียบร้อยแล้วค่ะ`
+        });
+      }
     } catch (err) {
       setNotice({
         kind: 'error',
@@ -401,6 +422,23 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
     statusFilter !== 'all' ||
     expiryFilter !== 'all';
 
+  const activeFilterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (searchQuery.trim()) parts.push(`ค้นหา: “${searchQuery.trim()}”`);
+    if (locationFilter !== 'all') parts.push(`สถานที่: ${locationFilter}`);
+    if (statusFilter !== 'all') parts.push(`Status: ${statusFilter}`);
+    if (expiryFilter !== 'all') {
+      const expiryLabels: Record<Exclude<ExpiryFilterValue, 'all'>, string> = {
+        expired_group: 'หมดอายุแล้ว / วันนี้',
+        expiring_soon: 'ใกล้หมดอายุ (≤ 30 วัน)',
+        valid: 'ปกติ (> 30 วัน)',
+        unset: 'ยังไม่กำหนดวันหมดอายุ'
+      };
+      parts.push(`วันหมดอายุ: ${expiryLabels[expiryFilter]}`);
+    }
+    return parts.join(' • ');
+  }, [searchQuery, locationFilter, statusFilter, expiryFilter]);
+
   return (
     <main id="main-content" className="page-main">
       <div className="dashboard-header">
@@ -424,11 +462,15 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
           <button
             type="button"
             className="btn btn--secondary"
-            onClick={() => setExportConfirmOpen(true)}
+            onClick={handleOpenExportConfirm}
             disabled={exportingExcel || loading}
           >
             <DownloadIcon size={18} />
-            {exportingExcel ? 'กำลังสร้าง Excel…' : 'Export Excel ทั้งหมด'}
+            {exportingExcel
+              ? 'กำลังสร้าง Excel…'
+              : hasActiveFilters
+                ? `Export Excel (กรอง ${filteredRows.length})`
+                : 'Export Excel ทั้งหมด'}
           </button>
           <button
             type="button"
@@ -946,7 +988,7 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
               type="button"
               className="btn btn--primary"
               onClick={handleExportExcel}
-              disabled={exportingExcel}
+              disabled={exportingExcel || (exportScope === 'filtered' && filteredRows.length === 0)}
             >
               OK
             </button>
@@ -958,11 +1000,57 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
             <DownloadIcon size={24} />
           </div>
           <div className="dialog-heading">ต้องการ Export Excel File ใช่หรือไม่?</div>
-          <p className="dialog-desc">
-            ระบบจะส่งออกทะเบียนเครื่องมือวัดฉบับเต็มทั้งหมด{' '}
-            <strong className="tabular-nums">{instruments.length}</strong> รายการตามแบบฟอร์ม{' '}
-            <span translate="no">RG-PD-001</span> (พร้อมคอลัมน์รหัส) ค่ะ
-          </p>
+          {hasActiveFilters ? (
+            <>
+              <p className="dialog-desc">
+                เลือกช่วงข้อมูลที่ต้องการส่งออกตามแบบฟอร์ม <span translate="no">RG-PD-001</span>{' '}
+                (พร้อมคอลัมน์รหัส) ค่ะ
+              </p>
+              <div className="export-scope-group" role="radiogroup" aria-label="ช่วงข้อมูลสำหรับ Export Excel">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={exportScope === 'filtered'}
+                  className={`export-scope-option ${
+                    exportScope === 'filtered' ? 'export-scope-option--active' : ''
+                  }`}
+                  onClick={() => setExportScope('filtered')}
+                  disabled={filteredRows.length === 0}
+                >
+                  <span className="export-scope-title">
+                    เฉพาะข้อมูลที่กรองอยู่ (
+                    <span className="tabular-nums">{filteredRows.length}</span> รายการ)
+                  </span>
+                  <span className="export-scope-sub">
+                    {filteredRows.length > 0
+                      ? activeFilterSummary
+                      : 'ไม่พบรายการที่ตรงเงื่อนไขการกรอง'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={exportScope === 'all'}
+                  className={`export-scope-option ${
+                    exportScope === 'all' ? 'export-scope-option--active' : ''
+                  }`}
+                  onClick={() => setExportScope('all')}
+                >
+                  <span className="export-scope-title">
+                    ทั้งหมดในทะเบียน (
+                    <span className="tabular-nums">{instruments.length}</span> รายการ)
+                  </span>
+                  <span className="export-scope-sub">ส่งออกทะเบียนฉบับเต็มทุกรายการ</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="dialog-desc">
+              ระบบจะส่งออกทะเบียนเครื่องมือวัดฉบับเต็มทั้งหมด{' '}
+              <strong className="tabular-nums">{instruments.length}</strong> รายการตามแบบฟอร์ม{' '}
+              <span translate="no">RG-PD-001</span> (พร้อมคอลัมน์รหัส) ค่ะ
+            </p>
+          )}
         </div>
       </Modal>
 

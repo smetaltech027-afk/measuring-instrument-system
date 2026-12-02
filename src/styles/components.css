@@ -848,3 +848,60 @@
   line-height: 1.55;
   margin: 0;
 }
+
+/* Export Scope Selector inside Confirm Modal */
+.export-scope-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.export-scope-option {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.export-scope-option:hover:not(:disabled) {
+  border-color: var(--brand-primary);
+  background-color: #fff7ed;
+}
+
+.export-scope-option--active {
+  border-color: var(--brand-primary);
+  background-color: #fff7ed;
+  box-shadow: inset 0 0 0 1px var(--brand-primary);
+}
+
+.export-scope-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.export-scope-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.export-scope-option--active .export-scope-title {
+  color: var(--brand-primary-hover);
+}
+
+.export-scope-sub {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}

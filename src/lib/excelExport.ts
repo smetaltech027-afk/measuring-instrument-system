@@ -112,7 +112,10 @@ export async function buildExportWorkbookBuffer(
   return out as ArrayBuffer;
 }
 
-export async function exportFullRegistryExcel(instruments: Instrument[]): Promise<string> {
+export async function exportFullRegistryExcel(
+  instruments: Instrument[],
+  options?: { filenameSuffix?: string }
+): Promise<string> {
   const baseUrl = import.meta.env.BASE_URL || '/';
   const templateUrl = `${baseUrl.replace(/\/+$/, '')}/templates/RG-PD-001-template.xlsx`;
 
@@ -125,7 +128,9 @@ export async function exportFullRegistryExcel(instruments: Instrument[]): Promis
   const outputBuffer = await buildExportWorkbookBuffer(templateBuffer, instruments, new Date());
 
   const todayIso = getBangkokTodayIso(new Date());
-  const filename = `RG-PD-001_Measuring-Instruments_${todayIso}.xlsx`;
+  const rawSuffix = options?.filenameSuffix?.trim();
+  const safeSuffix = rawSuffix ? `_${rawSuffix.replace(/[^A-Za-z0-9_-]+/g, '-')}` : '';
+  const filename = `RG-PD-001_Measuring-Instruments${safeSuffix}_${todayIso}.xlsx`;
 
   const blob = new Blob([outputBuffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

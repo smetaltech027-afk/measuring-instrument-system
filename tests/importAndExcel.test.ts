@@ -122,4 +122,35 @@ describe('Book1.xlsx import mapping and RG-PD-001 Excel export', () => {
     expect(sheet.getCell('J92').value).toBe('Approved by');
     expect(sheet.getCell('B93').value).toBe('Date 24/11/2026');
   });
+
+  it('exports a filtered subset cleanly into RG-PD-001 template and clears unused rows', async () => {
+    const parsed = await parseInstrumentsFromWorkbook(SOURCE_XLSX);
+    const entities: Instrument[] = parsed.records.map(toInstrumentEntity);
+    const filtered = [entities[4], entities[9], entities[26]]; // 3 filtered instruments
+
+    const templateBuf = fs.readFileSync(TEMPLATE_XLSX);
+    const outBuf = await buildExportWorkbookBuffer(
+      templateBuf,
+      filtered,
+      new Date('2026-12-02T03:00:00Z')
+    );
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(outBuf);
+    const sheet = wb.getWorksheet('sheet1')!;
+
+    expect(sheet.getCell('K5').value).toBe('1/1');
+    expect(sheet.getCell('B10').value).toBe(1);
+    expect(sheet.getCell('C10').value).toBe(filtered[0].instrument_code);
+    expect(sheet.getCell('B12').value).toBe(3);
+    expect(sheet.getCell('C12').value).toBe(filtered[2].instrument_code);
+    // Unused rows below filtered subset must be empty
+    expect(sheet.getCell('B13').value).toBeNull();
+    expect(sheet.getCell('C13').value).toBeNull();
+    expect(sheet.getCell('D13').value).toBeNull();
+    // Signature block & date remain intact
+    expect(sheet.getCell('I86').value).toBe('Check by');
+    expect(sheet.getCell('J86').value).toBe('Approved by');
+    expect(sheet.getCell('B87').value).toBe('Date 02/12/2026');
+  });
 });
