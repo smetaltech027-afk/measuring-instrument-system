@@ -58,11 +58,13 @@ export interface PublicInstrumentResponse {
   image_url: string | null;
 }
 
+export type ReminderType = '7_day' | 'scheduled' | 'catch_up';
+
 export interface ReminderLogRow {
   id: string;
   instrument_id: string;
   expiry_date: string;
-  reminder_type: '7_day' | 'catch_up';
+  reminder_type: ReminderType;
   status: 'pending' | 'sent' | 'failed';
   attempt_count: number;
   locked_until: string | null;

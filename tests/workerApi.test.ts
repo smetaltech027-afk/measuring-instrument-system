@@ -95,9 +95,10 @@ describe('Cloudflare Worker API security & GAS reminder rules', () => {
     image_key: null
   };
 
-  function createHarness(initialLogs: ReminderLogRow[] = []) {
+  function createHarness(initialLogs: ReminderLogRow[] = [], initialReminderDays = 7) {
     const instruments = [structuredClone(instA), structuredClone(instB), structuredClone(instCatchUp)];
     const logs = structuredClone(initialLogs);
+    let reminderDaysBefore = initialReminderDays;
     const { bucket, store: r2Store } = createMockR2();
     r2Store.set(instA.image_key!, { bytes: VALID_PNG_BYTES, contentType: 'image/png' });
 
@@ -128,6 +129,9 @@ describe('Cloudflare Worker API security & GAS reminder rules', () => {
       },
       async listReminderLogs() {
         return logs;
+      },
+      async getReminderDaysBefore() {
+        return reminderDaysBefore;
       },
       async upsertReminderLock(entry) {
         const idx = logs.findIndex(
@@ -161,7 +165,16 @@ describe('Cloudflare Worker API security & GAS reminder rules', () => {
       }
     };
 
-    return { env: createMockEnv(bucket), dataStore, r2Store, logs, instruments };
+    return {
+      env: createMockEnv(bucket),
+      dataStore,
+      r2Store,
+      logs,
+      instruments,
+      setReminderDaysBefore: (days: number) => {
+        reminderDaysBefore = days;
+      }
+    };
   }
 
   it('returns only public fields for valid QR token and 404 for unknown/invalid tokens', async () => {
@@ -383,5 +396,69 @@ describe('Cloudflare Worker API security & GAS reminder rules', () => {
     expect(renewedJson.due).toHaveLength(1);
     expect(renewedJson.due[0].instrument_code).toBe('MI-001');
     expect(renewedJson.due[0].expiry_date).toBe('2026-12-02');
+  });
+
+  it('respects configurable global reminder_days_before (14 days and custom values) without duplicating sent reminders', async () => {
+    const { env, dataStore, instruments, setReminderDaysBefore } = createHarness([], 14);
+    const fixedNow = () => new Date('2026-11-24T01:00:00.000Z'); // 2026-11-24 Bangkok
+
+    // Add instrument expiring in 14 days (2026-12-08) and 15 days (2026-12-09)
+    instruments.push(
+      {
+        ...structuredClone(instA),
+        id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        public_token: 'PublicTokenD_12345678901234567890',
+        instrument_code: 'MI-078',
+        name: 'Plug Gauge 14d',
+        expiry_date: '2026-12-08'
+      },
+      {
+        ...structuredClone(instA),
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        public_token: 'PublicTokenE_12345678901234567890',
+        instrument_code: 'MI-079',
+        name: 'Plug Gauge 15d',
+        expiry_date: '2026-12-09'
+      }
+    );
+
+    const res14 = await handleRequest(
+      new Request('https://api.example.com/api/gas/reminders/prepare', {
+        method: 'POST',
+        headers: { 'X-Reminder-Secret': env.GAS_REMINDER_SECRET },
+        body: JSON.stringify({ dryRun: true })
+      }),
+      env,
+      { store: dataStore, now: fixedNow }
+    );
+    expect(res14.status).toBe(200);
+    const json14 = (await res14.json()) as {
+      reminderDaysBefore: number;
+      due: Array<{ instrument_code: string; reminder_type: string; days_remaining: number }>;
+    };
+    expect(json14.reminderDaysBefore).toBe(14);
+    expect(json14.due.map((d) => [d.instrument_code, d.reminder_type, d.days_remaining])).toEqual([
+      ['MI-028', 'catch_up', 6],
+      ['MI-001', 'catch_up', 7],
+      ['MI-078', 'scheduled', 14]
+    ]);
+
+    // Custom 21 days should also pick up 15-day item as catch_up
+    setReminderDaysBefore(21);
+    const res21 = await handleRequest(
+      new Request('https://api.example.com/api/gas/reminders/prepare', {
+        method: 'POST',
+        headers: { 'X-Reminder-Secret': env.GAS_REMINDER_SECRET },
+        body: JSON.stringify({ dryRun: true })
+      }),
+      env,
+      { store: dataStore, now: fixedNow }
+    );
+    const json21 = (await res21.json()) as {
+      reminderDaysBefore: number;
+      due: Array<{ instrument_code: string; reminder_type: string; days_remaining: number }>;
+    };
+    expect(json21.reminderDaysBefore).toBe(21);
+    expect(json21.due.map((d) => d.instrument_code)).toEqual(['MI-028', 'MI-001', 'MI-078', 'MI-079']);
   });
 });

@@ -8,12 +8,14 @@ import {
   PlusIcon,
   PrinterIcon,
   QrScanIcon,
+  SlidersIcon,
   TrashIcon
 } from '../components/Icons';
 import { InstrumentDetailCard } from '../components/InstrumentDetailCard';
 import { InstrumentFormModal } from '../components/InstrumentFormModal';
 import { Modal } from '../components/Modal';
 import { QrPrintSheetModal } from '../components/QrPrintSheetModal';
+import { ReminderSettingsModal } from '../components/ReminderSettingsModal';
 import { ExpiryBadge, RegistryStatusTag } from '../components/StatusBadge';
 import {
   evaluateExpiryState,
@@ -30,16 +32,19 @@ import {
 } from '../lib/qrGenerator';
 import {
   createInstrument,
+  getAppSettings,
   getVerifiedAdminSession,
   listAllInstruments,
   listInstrumentDateHistory,
   listRecentReminderLogs,
   signOutAdmin,
   softDeleteInstrument,
-  updateInstrument
+  updateInstrument,
+  updateReminderDaysBefore
 } from '../lib/supabase';
 import { buildWorkerImageUrl, uploadInstrumentImage } from '../lib/workerApi';
 import type {
+  AppSettings,
   ExpiryStateCode,
   Instrument,
   InstrumentDateHistory,
@@ -104,6 +109,13 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
   const [reminderLogs, setReminderLogs] = useState<ReminderLog[]>([]);
   const [reminderLoading, setReminderLoading] = useState(false);
   const [reminderError, setReminderError] = useState<string | null>(null);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [appSettings, setAppSettings] = useState<AppSettings>({
+    id: 1,
+    reminder_days_before: 7,
+    updated_at: '',
+    updated_by: null
+  });
 
   const [exportingExcel, setExportingExcel] = useState(false);
   const [exportConfirmOpen, setExportConfirmOpen] = useState(false);
@@ -121,8 +133,14 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
     setLoading(true);
     setLoadError(null);
     try {
-      const rows = await listAllInstruments();
+      const [rows, settings] = await Promise.all([
+        listAllInstruments(),
+        getAppSettings().catch(() => null)
+      ]);
       setInstruments(rows);
+      if (settings) {
+        setAppSettings(settings);
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลทะเบียนได้');
     } finally {
@@ -362,6 +380,16 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
     }
   };
 
+  const handleSaveReminderDays = async (days: number) => {
+    const saved = await updateReminderDaysBefore(days);
+    setAppSettings(saved);
+    setSettingsModalOpen(false);
+    setSuccessPopup({
+      title: 'บันทึกการตั้งค่าเรียบร้อย',
+      message: `ระบบจะแจ้งเตือนทางอีเมลล่วงหน้า ${saved.reminder_days_before} วันก่อนวันหมดอายุ สำหรับเครื่องมือวัดทุกชิ้นในทะเบียน (มีผลในรอบตรวจสอบเช้าวันถัดไป)`
+    });
+  };
+
   const handleSignOut = async () => {
     await signOutAdmin();
     onSignedOut();
@@ -410,6 +438,10 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
           >
             <PrinterIcon size={18} />
             พิมพ์ QR รวม A4
+          </button>
+          <button type="button" className="btn btn--secondary" onClick={() => setSettingsModalOpen(true)}>
+            <SlidersIcon size={18} />
+            ตั้งค่าแจ้งเตือน ({appSettings.reminder_days_before} วัน)
           </button>
           <button type="button" className="btn btn--secondary" onClick={handleOpenReminderLogs}>
             <BellIcon size={18} />
@@ -462,7 +494,7 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
         >
           <div className="kpi-label">ใกล้หมดอายุ (≤ 30 วัน)</div>
           <div className="kpi-value tabular-nums">{loading ? '—' : kpi.soon}</div>
-          <div className="kpi-hint">อีเมลเตือนอัตโนมัติที่ 7 วัน</div>
+          <div className="kpi-hint">อีเมลเตือนอัตโนมัติที่ {appSettings.reminder_days_before} วัน</div>
         </button>
 
         <button
@@ -1084,6 +1116,15 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
         ) : null}
       </Modal>
 
+      <ReminderSettingsModal
+        open={settingsModalOpen}
+        settings={appSettings}
+        instruments={instruments}
+        todayIso={todayIso}
+        onClose={() => setSettingsModalOpen(false)}
+        onSave={handleSaveReminderDays}
+      />
+
       {/* Reminder Delivery Log Modal */}
       <Modal
         open={reminderModalOpen}
@@ -1149,8 +1190,13 @@ export function AdminDashboardPage({ adminEmail, onSignedOut }: AdminDashboardPa
                   </div>
                   <div className="field-hint tabular-nums">
                     วันหมดอายุรอบนี้: {formatDateShortNumeric(log.expiry_date)} • ประเภท:{' '}
-                    {log.reminder_type === '7_day' ? 'ครบ 7 วัน' : 'ส่งชดเชย (1–6 วัน)'} • ลองครั้งที่{' '}
-                    {log.attempt_count} • ล่าสุด {formatDateTimeBangkok(log.last_attempt_at)}
+                    {log.reminder_type === '7_day'
+                      ? 'ครบกำหนด 7 วัน'
+                      : log.reminder_type === 'scheduled'
+                        ? 'ครบกำหนดตามรอบตั้งค่า'
+                        : 'ส่งชดเชยก่อนหมดอายุ'}{' '}
+                    • ลองครั้งที่ {log.attempt_count} • ล่าสุด{' '}
+                    {formatDateTimeBangkok(log.last_attempt_at)}
                   </div>
                   {log.error_summary ? (
                     <div className="field-error" style={{ marginTop: '4px' }}>

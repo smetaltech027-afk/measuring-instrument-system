@@ -35,6 +35,13 @@ BEGIN
     RAISE NOTICE 'PASS: anon SELECT instruments blocked';
   END;
 
+  BEGIN
+    PERFORM * FROM public.app_settings;
+    RAISE EXCEPTION 'FAIL: anon was able to SELECT app_settings';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: anon SELECT app_settings blocked';
+  END;
+
   -- 2. Test AUTHENTICATED NON-ADMIN: MUST see 0 rows and fail INSERT/UPDATE
   EXECUTE 'RESET ROLE';
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -53,6 +60,17 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE NOTICE 'PASS: non-admin INSERT instruments blocked by RLS';
   END;
+
+  SELECT count(*) INTO v_count FROM public.app_settings;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: non-admin saw % app_settings rows', v_count;
+  END IF;
+  UPDATE public.app_settings SET reminder_days_before = 30 WHERE id = 1;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: non-admin updated app_settings';
+  END IF;
+  RAISE NOTICE 'PASS: non-admin SELECT/UPDATE app_settings blocked by RLS';
 
   -- 3. Test AUTHENTICATED ADMIN: MUST read, update, and trigger date_history
   PERFORM set_config('request.jwt.claim.sub', v_admin_id::text, true);
@@ -92,6 +110,30 @@ BEGIN
     RAISE EXCEPTION 'FAIL: admin was able to DELETE instrument';
   EXCEPTION WHEN insufficient_privilege THEN
     RAISE NOTICE 'PASS: DELETE instruments blocked in Phase 1';
+  END;
+
+  -- 6. Test app_settings Admin read/update and DELETE block
+  SELECT count(*) INTO v_count FROM public.app_settings WHERE id = 1;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: admin could not read app_settings';
+  END IF;
+
+  UPDATE public.app_settings SET reminder_days_before = 14 WHERE id = 1;
+  SELECT count(*) INTO v_count
+    FROM public.app_settings
+   WHERE id = 1
+     AND reminder_days_before = 14
+     AND updated_by = v_admin_id;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: admin app_settings update did not persist or record updated_by';
+  END IF;
+  RAISE NOTICE 'PASS: admin SELECT/UPDATE app_settings works';
+
+  BEGIN
+    DELETE FROM public.app_settings WHERE id = 1;
+    RAISE EXCEPTION 'FAIL: admin was able to DELETE app_settings';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS: DELETE app_settings blocked';
   END;
 
   EXECUTE 'RESET ROLE';

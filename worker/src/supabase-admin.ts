@@ -1,4 +1,5 @@
-import type { Env, InstrumentRow, ReminderLogRow } from './types';
+import { DEFAULT_REMINDER_DAYS_BEFORE, normalizeReminderDays } from './reminder-rules';
+import type { Env, InstrumentRow, ReminderLogRow, ReminderType } from './types';
 
 export interface SupabaseDataStore {
   getInstrumentByToken(token: string): Promise<InstrumentRow | null>;
@@ -8,10 +9,11 @@ export interface SupabaseDataStore {
   verifyAdminJwt(jwt: string): Promise<{ userId: string; email: string } | null>;
   listInstrumentsWithExpiry(): Promise<InstrumentRow[]>;
   listReminderLogs(): Promise<ReminderLogRow[]>;
+  getReminderDaysBefore(): Promise<number>;
   upsertReminderLock(entry: {
     instrument_id: string;
     expiry_date: string;
-    reminder_type: '7_day' | 'catch_up';
+    reminder_type: ReminderType;
     attempt_count: number;
     locked_until: string;
   }): Promise<void>;
@@ -106,6 +108,17 @@ export function createSupabaseDataStore(env: Env): SupabaseDataStore {
 
     async listReminderLogs(): Promise<ReminderLogRow[]> {
       return restGet<ReminderLogRow[]>('reminder_logs?select=*');
+    },
+
+    async getReminderDaysBefore(): Promise<number> {
+      try {
+        const rows = await restGet<Array<{ reminder_days_before: number }>>(
+          'app_settings?select=reminder_days_before&id=eq.1&limit=1'
+        );
+        return normalizeReminderDays(rows[0]?.reminder_days_before ?? DEFAULT_REMINDER_DAYS_BEFORE);
+      } catch {
+        return DEFAULT_REMINDER_DAYS_BEFORE;
+      }
     },
 
     async upsertReminderLock(entry): Promise<void> {

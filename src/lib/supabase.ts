@@ -1,5 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import type {
+  AppSettings,
   Instrument,
   InstrumentDateHistory,
   InstrumentFormValues,
@@ -179,4 +180,44 @@ export async function listRecentReminderLogs(): Promise<ReminderLog[]> {
     throw new Error(`ไม่สามารถโหลดประวัติการแจ้งเตือนอีเมลได้ (${error.message})`);
   }
   return (data ?? []) as ReminderLog[];
+}
+
+export async function getAppSettings(): Promise<AppSettings> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('app_settings')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`ไม่สามารถโหลดการตั้งค่าการแจ้งเตือนได้ (${error.message})`);
+  }
+  if (!data) {
+    return {
+      id: 1,
+      reminder_days_before: 7,
+      updated_at: new Date().toISOString(),
+      updated_by: null
+    };
+  }
+  return data as AppSettings;
+}
+
+export async function updateReminderDaysBefore(days: number): Promise<AppSettings> {
+  if (!Number.isInteger(days) || days < 1 || days > 90) {
+    throw new Error('กรุณาระบุจำนวนวันเป็นจำนวนเต็มระหว่าง 1 ถึง 90 วัน');
+  }
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('app_settings')
+    .update({ reminder_days_before: days })
+    .eq('id', 1)
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(`ไม่สามารถบันทึกการตั้งค่าได้ (${error?.message ?? 'unknown error'})`);
+  }
+  return data as AppSettings;
 }

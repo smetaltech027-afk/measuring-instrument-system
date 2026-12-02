@@ -726,3 +726,125 @@
   border-top: 1px solid var(--border-default);
   background-color: var(--bg-subtle);
 }
+
+/* Reminder Settings Modal */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-summary-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+}
+
+.settings-summary-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--brand-indigo);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-summary-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 2px;
+}
+
+.preset-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 10px;
+  min-height: 60px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.preset-btn:hover {
+  border-color: var(--brand-primary);
+  background-color: #fff7ed;
+}
+
+.preset-btn--active {
+  border-color: var(--brand-primary);
+  background-color: #fff7ed;
+  box-shadow: inset 0 0 0 1px var(--brand-primary);
+}
+
+.preset-btn-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.preset-btn--active .preset-btn-value {
+  color: var(--brand-primary-hover);
+}
+
+.preset-btn-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.days-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.days-input-row .input {
+  max-width: 140px;
+  font-weight: 600;
+}
+
+.days-input-unit {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.settings-preview-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+}
+
+.settings-preview-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.settings-preview-text {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+  margin: 0;
+}

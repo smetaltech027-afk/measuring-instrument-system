@@ -240,12 +240,20 @@ export async function handleRequest(
         : getBangkokDateString(now);
 
     const maxAttempts = Math.max(1, Number(env.REMINDER_MAX_ATTEMPTS ?? '3') || 3);
-    const [instruments, logs] = await Promise.all([
+    const [instruments, logs, reminderDaysBefore] = await Promise.all([
       store.listInstrumentsWithExpiry(),
-      store.listReminderLogs()
+      store.listReminderLogs(),
+      store.getReminderDaysBefore()
     ]);
 
-    const evaluation = evaluateDueReminders(instruments, logs, todayBangkok, now, maxAttempts);
+    const evaluation = evaluateDueReminders(
+      instruments,
+      logs,
+      todayBangkok,
+      now,
+      maxAttempts,
+      reminderDaysBefore
+    );
 
     if (!dryRun && evaluation.due.length > 0) {
       const lockedUntil = new Date(now.getTime() + 15 * 60 * 1000).toISOString();

@@ -48,12 +48,19 @@ export interface ReminderLog {
   id: string;
   instrument_id: string;
   expiry_date: string;
-  reminder_type: '7_day' | 'catch_up';
+  reminder_type: '7_day' | 'scheduled' | 'catch_up';
   status: 'pending' | 'sent' | 'failed';
   attempt_count: number;
   last_attempt_at: string;
   sent_at: string | null;
   error_summary: string | null;
+}
+
+export interface AppSettings {
+  id: number;
+  reminder_days_before: number;
+  updated_at: string;
+  updated_by: string | null;
 }
 
 export interface InstrumentFormValues {
